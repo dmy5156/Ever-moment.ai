@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime
+  sessions      Session[]
+  accounts      Account[]
+  home          Workspace?
+  members       Member[]
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime
+  updatedAt  DateTime
+
+  @@index([identifier])
+}
+
+model Workspace {
+  id       String    @id @default(uuid())
+  ownerId  String    @unique
+  owner    User      @relation(fields: [ownerId], references: [id])
+  members  Member[]
+  projects Project[]
+}
+
+model Member {
+  workspaceId String
+  userId      String
+  role        String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@id([workspaceId, userId])
+}
+
+model Project {
+  restricted  Boolean   @default(false)
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  revision    Int       @default(1)
+  live        Int?
+  slug        String    @unique @default(uuid())
+  updatedAt   DateTime  @updatedAt
+  deleted     Boolean   @default(false)
+  events      Event[]
+  versions    Version[]
+
+  @@index([workspaceId, updatedAt])
+}
+
+model Event {
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  slug      String
+  title     String
+  venue     String
+  start     DateTime @db.Timestamptz
+  zone      String
+
+  @@id([projectId, slug])
+}
+
+model Version {
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  revision  Int
+  document  Json
+  createdAt DateTime @default(now())
+
+  @@id([projectId, revision])
+}
+
+model Response {
+  id        String   @id @default(uuid())
+  projectId String
+  ceremony  String
+  name      String
+  count     Int
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+model Purchase {
+  id        String  @id @default(uuid())
+  projectId String  @unique
+  provider  String? @unique
+  state     String  @default("pending")
+  amount    Int
+  product   String
+  payment   String? @unique
+}
+
+model Receipt {
+  id        String   @id
+  orderId   String
+  kind      String
+  createdAt DateTime @default(now())
+}
+
+model Asset {
+  id        String   @id @default(uuid())
+  projectId String
+  key       String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+}
+
+model Wallet {
+  workspaceId String @id
+  available   Int
+}
+
+model Credit {
+  id          String   @id
+  workspaceId String
+  amount      Int
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+}
+
+model Proposal {
+  id          String   @id
+  workspaceId String
+  projectId   String
+  base        Int
+  ceremony    String
+  tone        String
+  status      String   @default("queued")
+  result      Json?
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+model RenderJob {
+  id        String   @id @default(uuid())
+  projectId String
+  revision  Int
+  ceremony  String
+  format    String
+  status    String   @default("queued")
+  output    Bytes?
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, revision, ceremony, format])
+  @@index([status, createdAt])
+}
+
+model Grant {
+  id        String   @id @default(uuid())
+  digest    String   @unique
+  projectId String
+  revision  Int
+  expiresAt DateTime @db.Timestamptz
+  revoked   Boolean  @default(false)
+
+  @@index([projectId])
+}

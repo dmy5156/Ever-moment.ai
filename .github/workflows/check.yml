@@ -1,0 +1,42 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ever
+          POSTGRES_PASSWORD: test_only
+          POSTGRES_DB: ever
+        ports: ['55432:5432']
+      redis:
+        image: redis:7.4
+        ports: ['56379:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          node setup.mjs
+          sed -i '1cDATABASE_URL=postgresql://ever:test_only@127.0.0.1:55432/ever' .env
+          pnpm prisma generate
+          pnpm prisma migrate deploy
+          pnpm test
+          pnpm build
+      - run: |
+          export CHROME=$(which google-chrome)
+          pnpm worker &
+          pnpm dev &
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS localhost:3000 >/dev/null
+          node tests/site.mjs
+          node tests/journey.mjs
+          pnpm exec tsx --env-file=.env tests/export.ts

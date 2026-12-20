@@ -1,0 +1,5 @@
+packages: [packages/*, apps/*]
+onlyBuiltDependencies: ["@embedded-postgres/linux-x64", "@prisma/client", "@prisma/engines", "prisma", "esbuild", "sharp"]
+overrides:
+  "@prisma/config>deepmerge-ts": "8.0.3"
+  "@prisma/config>effect": "3.22.6"
